@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>English Practice - Choose Voice</title>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"></script>
+<style>
+body { font-family: Arial; text-align:center; background:#e0f7fa; padding:30px;}
+h1 { color:#00796b; margin-bottom:20px;}
+#sentence { font-size:22px; margin:20px; font-weight:bold; }
+button { margin:10px; padding:14px 25px; border:none; border-radius:12px; cursor:pointer; font-size:16px; color:white;}
+.listen { background:#4CAF50; } 
+.record { background:#e91e63; } 
+.nav { background:#1976d2; }
+audio { margin-top:15px; width:300px; border-radius:8px; }
+#progressBar { width:80%; height:20px; border:1px solid #00796b; border-radius:10px; margin:20px auto; background:#b2dfdb; }
+#progress { height:100%; width:0%; background:#00796b; border-radius:10px; }
+select { font-size:16px; padding:5px 10px; margin:10px;}
+</style>
+</head>
+<body>
+<h1>🇺🇸 English Speaking Practice</h1>
+<div id="progressBar"><div id="progress"></div></div>
+<p id="sentence">Click Next to start!</p>
+
+<div>
+  <button class="nav" onclick="prevSentence()">⬅ Previous</button>
+  <button class="nav" onclick="nextSentence()">Next ➡</button>
+</div>
+
+<div>
+  <label for="voiceSelect">Choose Voice: </label>
+  <select id="voiceSelect"></select>
+</div>
+
+<div>
+  <button class="listen" onclick="speakSentence()">🔊 Listen</button>
+  <button class="record" onclick="toggleRecord()">🎙 Record & Upload</button>
+</div>
+
+<audio id="recordedAudio" controls></audio>
+
+<script>
+// ================= Firebase Config =================
+const firebaseConfig = {
+  apiKey: "YOUR_FIREBASE_API_KEY",
+  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+  projectId: "YOUR_PROJECT_ID",
+  storageBucket: "YOUR_PROJECT_ID.appspot.com",
+  messagingSenderId: "SENDER_ID",
+  appId: "APP_ID"
+};
+firebase.initializeApp(firebaseConfig);
+const storage = firebase.storage();
+
+// ================= Conversation =================
+const sentences = [
+"Teacher: Good morning! What time do you wake up?",
+"Student: Good morning! I wake up at 6:30.",
+"Teacher: Do you feel sleepy in the morning?",
+"Student: Yes, sometimes I feel sleepy.",
+"Teacher: What do you do after you wake up?",
+"Student: I brush my teeth and wash my face.",
+"Teacher: Do you take a shower in the morning?",
+"Student: Yes, I take a shower.",
+"Teacher: What clothes do you wear to school?",
+"Student: I wear my school uniform.",
+"Teacher: Do you eat breakfast every day?",
+"Student: Yes, I always eat breakfast.",
+"Teacher: What do you usually eat for breakfast?",
+"Student: I eat bread, eggs, and sometimes cereal.",
+"Teacher: Do you drink milk or juice in the morning?",
+"Student: I drink milk.",
+"Teacher: What do you put in your school bag?",
+"Student: I put my books, pens, and homework in my bag.",
+"Teacher: What time do you go to school?",
+"Student: I go to school at 7:20.",
+"Teacher: Do you walk to school or take the bus?",
+"Student: I walk to school with my friends.",
+"Teacher: How do you feel when you arrive at school?",
+"Student: I feel happy and ready to learn."
+];
+
+let index = 0;
+let mediaRecorder, audioChunks = [];
+
+// ================= UI =================
+function showSentence(){
+  document.getElementById("sentence").innerText = sentences[index];
+  const progress = ((index+1)/sentences.length)*100;
+  document.getElementById("progress").style.width = progress + "%";
+}
+
+function nextSentence(){ if(index<sentences.length-1) index++; showSentence(); }
+function prevSentence(){ if(index>0) index--; showSentence(); }
+
+showSentence();
+
+// ================= Load Voices =================
+let voices = [];
+function loadVoices(){
+  voices = speechSynthesis.getVoices();
+  const select = document.getElementById("voiceSelect");
+  select.innerHTML = "";
+  voices.forEach((v,i)=>{
+    const option = document.createElement("option");
+    option.value = i;
+    option.text = `${v.name} (${v.lang})`;
+    select.appendChild(option);
+  });
+}
+
+speechSynthesis.onvoiceschanged = loadVoices;
+loadVoices();
+
+// ================= Speak Sentence =================
+function speakSentence(){
+  const utterance = new SpeechSynthesisUtterance(sentences[index]);
+  utterance.lang = "en-US";
+  const select = document.getElementById("voiceSelect");
+  const selectedVoice = voices[select.value];
+  if(selectedVoice) utterance.voice = selectedVoice;
+  speechSynthesis.speak(utterance);
+}
+
+// ================= Record & Upload =================
+async function toggleRecord(){
+  if(!mediaRecorder || mediaRecorder.state==="inactive"){
+    const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+    mediaRecorder = new MediaRecorder(stream);
+    mediaRecorder.start(); audioChunks=[];
+    mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+    mediaRecorder.onstop = async ()=>{
+      const blob = new Blob(audioChunks,{type:"audio/wav"});
+      const audioUrl = URL.createObjectURL(blob);
+      document.getElementById("recordedAudio").src = audioUrl;
+
+      // Upload to Firebase
+      const fileName = `student_${index}_${Date.now()}.wav`;
+      const storageRef = storage.ref(fileName);
+      await storageRef.put(blob);
+      alert("✅ Uploaded to Firebase Storage!");
+    };
+    alert("🎙 Recording... Click again to stop.");
+  } else {
+    mediaRecorder.stop();
+    alert("✅ Recording stopped!");
+  }
+}
+</script>
+</body>
+</html>
